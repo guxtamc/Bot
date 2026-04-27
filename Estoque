@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Coletor de Estoque</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Sora:wght@300;400;600;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080808;--surface:#0d0d0d;--card:#111;
+  --border:#1c1c1c;--b2:#272727;
+  --text:#e2e8f0;--muted:#4a5568;--subtle:#94a3b8;
+  --green:#00c896;--red:#ff5c6e;--white:#ffffff;
+}
+body{background:var(--bg);font-family:'Sora',sans-serif;color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding-bottom:60px}
+input{font-family:'Sora',sans-serif}
+input::placeholder{color:var(--muted)}
+input:focus{outline:none;border-color:#3a3a3a!important}
+::-webkit-scrollbar{width:3px}::-webkit-scrollbar-thumb{background:#222;border-radius:4px}
+@keyframes fadeUp{from{opacity:0;transform:translateX(-50%) translateY(10px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+@keyframes pop{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── Main ── */
+#root{width:100%;max-width:480px;padding:28px 20px 0}
+.header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}
+.logo-row{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+.logo-icon{width:28px;height:28px;border-radius:7px;background:#161616;border:1px solid var(--b2);display:flex;align-items:center;justify-content:center;font-size:14px}
+.logo-lbl{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:.1em}
+.app-title{font-size:20px;font-weight:700;letter-spacing:-.02em}
+.counter-val{font-family:'JetBrains Mono',monospace;font-size:32px;font-weight:700;color:var(--white);line-height:1;text-align:right}
+.counter-lbl{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);margin-top:3px;text-align:right}
+
+/* ── Tabs ── */
+.tabs{display:flex;gap:4px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:4px;margin-bottom:20px}
+.tab-btn{flex:1;padding:10px 0;background:transparent;border:1px solid transparent;cursor:pointer;border-radius:9px;color:var(--muted);font-family:'Sora',sans-serif;font-size:12px;font-weight:400;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:4px}
+.tab-btn:hover{color:#c0c0c0}
+.tab-btn.active{background:#1c1c1c;border-color:var(--b2);color:var(--text);font-weight:600}
+
+/* ── Cards / inputs ── */
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.tab-content{animation:pop .2s ease}
+.field{display:flex;flex-direction:column;gap:7px}
+.flbl{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:.07em}
+.inp{width:100%;background:var(--surface);border:1px solid var(--b2);border-radius:10px;padding:12px 16px;color:var(--text);font-size:14px}
+.btn-p{width:100%;padding:13px;background:var(--white);border:none;border-radius:10px;color:#000;font-family:'Sora',sans-serif;font-size:14px;font-weight:700;cursor:pointer;transition:transform .1s}
+.btn-p:active{transform:scale(.98)}
+.btn-s{background:var(--card);border:1px solid var(--b2);border-radius:10px;padding:0 16px;height:46px;color:var(--subtle);font-family:'Sora',sans-serif;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+
+/* ── Resultado busca ── */
+.rbox{margin-top:14px;animation:pop .2s ease}
+.rfound{background:var(--card);border:1px solid var(--b2);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;margin-bottom:8px}
+.rfound-hdr{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.dot-g{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green)}
+.rflbl{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:.08em}
+.rfval{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600}
+.rnf{background:var(--card);border:1px solid #2a1a1a;border-radius:16px;padding:20px;text-align:center}
+
+/* ── Lista ── */
+.lfilter{display:flex;gap:8px;margin-bottom:14px}
+.lcount{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:.05em;margin-bottom:6px}
+.litems{display:flex;flex-direction:column;gap:5px}
+.litem{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px 14px;display:flex;align-items:center;gap:10px;transition:background .15s}
+.litem:hover{background:#161616}
+.litem-info{flex:1}
+.litem-code{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;color:var(--text)}
+.litem-end{font-size:12px;color:var(--subtle);margin-top:3px}
+.litem-time{font-size:10px;color:var(--muted);margin-top:3px}
+.del-btn{background:none;border:none;color:var(--muted);cursor:pointer;font-size:15px;padding:4px 6px;transition:color .15s;line-height:1}
+.del-btn:hover{color:var(--red)}
+.empty{text-align:center;padding:48px 0;color:var(--muted)}
+
+/* ── Live bar ── */
+.live-bar{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:24px;color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:10px}
+.ldot{width:5px;height:5px;border-radius:50%;background:var(--green);box-shadow:0 0 5px var(--green);animation:pulse 2s infinite}
+.ldot.off{background:var(--red);box-shadow:0 0 5px var(--red)}
+
+/* ── Toast ── */
+#toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:#111;border-radius:12px;padding:10px 22px;font-family:'JetBrains Mono',monospace;font-size:13px;z-index:999;box-shadow:0 4px 24px #00000088;animation:fadeUp .2s ease;white-space:nowrap;display:none}
+
+/* ── Overlay base ── */
+.overlay{display:none;position:fixed;inset:0;background:var(--bg);z-index:100;align-items:center;justify-content:center;padding:24px}
+.overlay.show{display:flex}
+
+/* ── Gate ── */
+.gate-card{width:100%;max-width:340px;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:24px;display:flex;flex-direction:column;gap:14px}
+.gate-card.err{border-color:#ff5c6e55;animation:shake .4s ease}
+.gsubtabs{display:flex;gap:4px;background:var(--surface);border-radius:10px;padding:4px}
+.gtab{flex:1;padding:9px 0;background:transparent;border:1px solid transparent;border-radius:8px;color:var(--muted);font-family:'Sora',sans-serif;font-size:12px;cursor:pointer;transition:all .15s}
+.gtab.active{background:#1c1c1c;border-color:#2a2a2a;color:var(--text);font-weight:600}
+.gcenter{text-align:center;margin-bottom:8px}
+.gicon{font-size:28px;margin-bottom:6px}
+.gtitle{font-size:15px;font-weight:700;margin-bottom:3px}
+.gsub{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted)}
+.ginp{width:100%;background:var(--surface);border:1px solid var(--b2);border-radius:10px;padding:11px 16px;color:var(--text);font-size:14px}
+.ginp.center{text-align:center;letter-spacing:.12em}
+.ginp.err-inp{border-color:var(--red)}
+.errmsg{text-align:center;color:var(--red);font-family:'JetBrains Mono',monospace;font-size:11px}
+.okmsg{text-align:center;color:var(--green);font-family:'JetBrains Mono',monospace;font-size:11px}
+
+/* ── Setup ── */
+#setup{align-items:flex-start;overflow-y:auto;z-index:200}
+.setup-card{width:100%;max-width:460px;background:var(--card);border:1px solid var(--b2);border-radius:18px;padding:28px;display:flex;flex-direction:column;gap:16px;margin:auto}
+.setup-title{font-size:18px;font-weight:700}
+.setup-step{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.setup-step-num{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:.06em}
+.setup-step-txt{font-size:13px;line-height:1.6;color:var(--subtle)}
+.setup-step-txt a{color:var(--white);text-decoration:underline}
+.setup-step-txt code{background:#ffffff18;padding:2px 5px;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:12px}
+.sinp{width:100%;background:var(--surface);border:1px solid var(--b2);border-radius:10px;padding:12px 14px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:12px}
+.serr{color:var(--red);font-family:'JetBrains Mono',monospace;font-size:11px;text-align:center;display:none}
+.spinner{width:15px;height:15px;border:2px solid #333;border-top-color:var(--white);border-radius:50%;animation:spin .6s linear infinite;display:inline-block;vertical-align:middle;margin-right:6px}
+</style>
+</head>
+<body>
+
+<!-- SETUP -->
+<div id="setup" class="overlay">
+  <div class="setup-card">
+    <div>
+      <div class="setup-title">⚙️ Configurar Banco de Dados</div>
+      <div style="font-size:13px;color:var(--muted);margin-top:6px">Configure o Firebase (gratuito) para sincronizar entre dispositivos. Leva ~3 minutos.</div>
+    </div>
+    <div class="setup-step">
+      <div class="setup-step-num">PASSO 1</div>
+      <div class="setup-step-txt">Acesse <a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a> e crie um projeto (ex: "estoque-bot").</div>
+    </div>
+    <div class="setup-step">
+      <div class="setup-step-num">PASSO 2</div>
+      <div class="setup-step-txt">Dentro do projeto: <strong style="color:var(--white)">Build → Realtime Database → Create Database</strong>. Escolha qualquer região e clique em <strong style="color:var(--white)">"Start in test mode"</strong>.</div>
+    </div>
+    <div class="setup-step">
+      <div class="setup-step-num">PASSO 3</div>
+      <div class="setup-step-txt">No menu: ⚙️ <strong style="color:var(--white)">Project Settings → General → Your apps → &lt;/&gt; Web</strong>. Registre o app e copie os dados do <code>firebaseConfig</code>.</div>
+< truncated lines 140-377 >
+  if(n!==c){             ae.textContent='Senhas não coincidem';    ae.style.display='block'; return; }
+  try{
+    await ref.child('config/senha').set(n);
+    ao.style.display='block';
+    q('#g-master').value=q('#g-nova').value=q('#g-conf').value='';
+    toast('Senha alterada!','ok');
+    setTimeout(()=>{ ao.style.display='none'; switchGTab('login'); },2000);
+  }catch{ ae.textContent='Erro ao salvar'; ae.style.display='block'; }
+}
+
+function clearGErr(){
+  q('#g-err').style.display='none';
+  q('#g-aerr').style.display='none';
+  q('#gcard').classList.remove('err');
+}
+
+function switchGTab(t){
+  ['login','alterar'].forEach(k=>{
+    q('#gtab-'+k).classList.toggle('active',k===t);
+    q('#gp-'+(k==='login'?'login':'alt')).style.display=k===t?'':'none';
+  });
+  clearGErr();
+}
+
+// ── Tabs ─────────────────────────────────────────────────────────────────────
+function goTab(tab){
+  ['buscar','add','lista'].forEach(k=>{
+    q('#tab-'+k).classList.toggle('active',k===tab);
+    q('#panel-'+k).style.display=k===tab?'':'none';
+  });
+  if(tab==='buscar'){ q('#inp-busca').focus(); q('#res').style.display='none'; }
+  if(tab==='add')    q('#inp-cod').focus();
+  if(tab==='lista')  renderLista();
+}
+
+// ── Buscar ───────────────────────────────────────────────────────────────────
+function doBuscar(){
+  const cod=q('#inp-busca').value.trim().toUpperCase();
+  const box=q('#res'); if(!cod) return;
+  const found=entradas.filter(e=>e.codigo===cod);
+  box.style.display='';
+  if(found.length>0){
+    box.innerHTML=`
+      <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:.06em;margin-bottom:8px">
+        ${found.length} entrada(s) para <span style="color:var(--subtle)">${cod}</span>
+      </div>`+
+      found.map((it,i)=>`
+        <div class="rfound">
+          <div class="rfound-hdr"><div class="dot-g"></div>
+            <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted)">Entrada #${i+1}</span>
+          </div>
+          <div><div class="rflbl">ENDEREÇO</div><div class="rfval" style="color:var(--white)">${it.endereco}</div></div>
+          <div><div class="rflbl">CADASTRADO</div><div class="rfval" style="color:var(--muted)">${fmt(it.timestamp)}</div></div>
+        </div>`).join('');
+  } else {
+    box.innerHTML=`<div class="rnf">
+      <div style="font-size:24px;margin-bottom:8px">🔍</div>
+      <div style="font-weight:600;color:var(--red);margin-bottom:6px">Produto não encontrado</div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted)">Código: ${cod}</div>
+    </div>`;
+  }
+}
+
+// ── Cadastrar ────────────────────────────────────────────────────────────────
+async function doCadastrar(){
+  const cod=q('#inp-cod').value.trim().toUpperCase();
+  const end=q('#inp-end').value.trim().toUpperCase();
+  if(!cod||!end){ toast('Preencha código e endereço','err'); return; }
+  const id=Date.now()+'_'+Math.random().toString(36).slice(2);
+  try{
+    await ref.child('entradas/'+id).set({id,codigo:cod,endereco:end,timestamp:Date.now()});
+    toast('✓ '+cod+' cadastrado','ok');
+    q('#inp-cod').value=q('#inp-end').value='';
+    q('#inp-cod').focus();
+  }catch{ toast('Erro ao salvar','err'); }
+}
+
+// ── Lista ────────────────────────────────────────────────────────────────────
+function renderLista(){
+  if(document.getElementById('panel-lista').style.display==='none') return;
+  const f=(q('#inp-filtro')?.value||'').toUpperCase();
+  const lista=f?entradas.filter(e=>e.codigo.includes(f)):entradas;
+  q('#lcount').textContent=lista.length+' entrada(s)'+(f?` filtrada(s) de ${entradas.length}`:'');
+  const el=q('#litems');
+  if(!lista.length){
+    el.innerHTML=`<div class="empty"><div style="font-size:32px;margin-bottom:10px">📭</div><div style="font-size:13px">${f?'Nenhuma entrada com esse código':'Nenhuma entrada cadastrada'}</div></div>`;
+    return;
+  }
+  el.innerHTML=lista.map(e=>`
+    <div class="litem">
+      <div class="litem-info">
+        <div class="litem-code">${e.codigo}</div>
+        <div class="litem-end">📍 ${e.endereco}</div>
+        <div class="litem-time">${fmt(e.timestamp)}</div>
+      </div>
+      <button class="del-btn" onclick="doDel('${e.id}')">✕</button>
+    </div>`).join('');
+}
+
+async function doDel(id){
+  try{ await ref.child('entradas/'+id).remove(); toast('Entrada removida','err'); }
+  catch{ toast('Erro ao remover','err'); }
+}
+
+// ── Export ───────────────────────────────────────────────────────────────────
+function doExport(){
+  const rows=['Código,Endereço,Cadastro'];
+  entradas.forEach(e=>rows.push(`${e.codigo},${e.endereco},${fmt(e.timestamp)}`));
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}));
+  a.download=`estoque_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click(); toast('CSV exportado!','info');
+}
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+const q=s=>document.querySelector(s);
+const show=id=>document.getElementById(id).classList.add('show');
+const hide=id=>document.getElementById(id).classList.remove('show');
+function fmt(ts){ return new Date(ts).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); }
+
+let tTimer=null;
+function toast(msg,type){
+  const colors={ok:'#e2e8f0',err:'#ff5c6e',info:'#94a3b8'};
+  const el=q('#toast');
+  el.textContent=msg;
+  el.style.color=colors[type]||colors.info;
+  el.style.border=`1px solid ${(colors[type]||colors.info)}44`;
+  el.style.display='';
+  if(tTimer) clearTimeout(tTimer);
+  tTimer=setTimeout(()=>el.style.display='none',2800);
+}
+
+// ── Boot ─────────────────────────────────────────────────────────────────────
+goTab('buscar');
+initFirebase();
+</script>
+</body>
+</html>
